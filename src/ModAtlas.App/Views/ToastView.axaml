@@ -1,0 +1,84 @@
+<UserControl x:Class="ModAtlas.App.Views.ToastView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ModAtlas.App.ViewModels"
+             xmlns:models="using:ModAtlas.App.Models"
+             x:DataType="vm:ToastViewModel"
+             IsVisible="{Binding HasToasts}"
+             HorizontalAlignment="{Binding HorizontalAlignment}"
+             VerticalAlignment="{Binding VerticalAlignment}"
+             Margin="16,16,16,16">
+
+  <ItemsControl ItemsSource="{Binding Toasts}">
+    <ItemsControl.ItemsPanel>
+      <ItemsPanelTemplate>
+        <StackPanel Spacing="8" HorizontalAlignment="Center"/>
+      </ItemsPanelTemplate>
+    </ItemsControl.ItemsPanel>
+
+    <ItemsControl.ItemTemplate>
+      <DataTemplate x:DataType="models:Toast">
+        <Border Padding="12,8"
+                Background="{DynamicResource ToastBackgroundBrush}"
+                BorderBrush="{DynamicResource ToastBorderBrush}"
+                BorderThickness="1"
+                BoxShadow="0 4 12 0 #33000000"
+                CornerRadius="6"
+                Cursor="Hand"
+                Opacity="{Binding EnterOpacity}"
+                PointerEntered="OnToastPointerEntered"
+                PointerExited="OnToastPointerExited"
+                Tapped="OnToastTapped">
+
+          <Border.Transitions>
+            <Transitions>
+              <DoubleTransition Property="Opacity" Duration="0:0:0.15"/>
+            </Transitions>
+          </Border.Transitions>
+
+          <Border.RenderTransform>
+            <TranslateTransform Y="{Binding EnterOffset}">
+              <TranslateTransform.Transitions>
+                <Transitions>
+                  <DoubleTransition Property="Y" Duration="0:0:0.15" Easing="CubicEaseOut"/>
+                </Transitions>
+              </TranslateTransform.Transitions>
+            </TranslateTransform>
+          </Border.RenderTransform>
+
+          <StackPanel Spacing="6">
+            <TextBlock Text="{Binding Message}"
+                       Foreground="{DynamicResource ToastForegroundBrush}"
+                       FontSize="13"
+                       TextWrapping="Wrap"/>
+
+            <Border Height="3"
+                    Background="{DynamicResource ToastProgressTrackBrush}"
+                    CornerRadius="1.5">
+              <Border Background="{DynamicResource ToastProgressBrush}"
+                      CornerRadius="1.5"
+                      HorizontalAlignment="Stretch"
+                      VerticalAlignment="Stretch">
+
+                <Border.RenderTransform>
+                  <ScaleTransform ScaleX="{Binding Progress}" ScaleY="1">
+                    <ScaleTransform.Transitions>
+                      <Transitions>
+                        <!-- 过渡时长略大于刷新间隔, 每次进度更新都连续补间而非跳变 -->
+                        <DoubleTransition Property="ScaleX" Duration="0:0:0.06"/>
+                      </Transitions>
+                    </ScaleTransform.Transitions>
+                  </ScaleTransform>
+                </Border.RenderTransform>
+
+                <Border.RenderTransformOrigin>0,0.5</Border.RenderTransformOrigin>
+              </Border>
+            </Border>
+          </StackPanel>
+
+        </Border>
+      </DataTemplate>
+    </ItemsControl.ItemTemplate>
+  </ItemsControl>
+
+</UserControl>

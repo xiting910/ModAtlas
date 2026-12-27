@@ -1,0 +1,14 @@
+<UserControl x:Class="ModAtlas.App.Views.MainView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ModAtlas.App.ViewModels"
+             x:DataType="vm:MainViewModel">
+
+  <Panel>
+
+    <!-- 全局提示: 永远最上层 -->
+    <ContentControl Content="{Binding Toast}"/>
+
+  </Panel>
+
+</UserControl>

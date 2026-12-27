@@ -1,0 +1,40 @@
+<Application x:Class="ModAtlas.App.App"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shared="using:ModAtlas.App.Shared">
+
+  <Application.DataTemplates>
+    <shared:ViewLocator/>
+  </Application.DataTemplates>
+
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+          <!-- 浅色主题 -->
+          <SolidColorBrush x:Key="ToastBackgroundBrush" Color="#E62B2B2B"/>
+          <SolidColorBrush x:Key="ToastForegroundBrush" Color="#FFFFFFFF"/>
+          <SolidColorBrush x:Key="ToastBorderBrush" Color="#33FFFFFF"/>
+          <SolidColorBrush x:Key="ToastProgressTrackBrush" Color="#4DFFFFFF"/>
+          <SolidColorBrush x:Key="ToastProgressBrush" Color="#FFFFFFFF"/>
+        </ResourceDictionary>
+
+        <ResourceDictionary x:Key="Dark">
+          <!-- 深色主题 -->
+          <SolidColorBrush x:Key="ToastBackgroundBrush" Color="#E62B2B2B"/>
+          <SolidColorBrush x:Key="ToastForegroundBrush" Color="#FFFFFFFF"/>
+          <SolidColorBrush x:Key="ToastBorderBrush" Color="#33FFFFFF"/>
+          <SolidColorBrush x:Key="ToastProgressTrackBrush" Color="#4DFFFFFF"/>
+          <SolidColorBrush x:Key="ToastProgressBrush" Color="#FFFFFFFF"/>
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+
+      <shared:EnumDescriptionConverter x:Key="EnumDescriptionConverter"/>
+    </ResourceDictionary>
+  </Application.Resources>
+
+  <Application.Styles>
+    <FluentTheme/>
+  </Application.Styles>
+
+</Application>

@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\ModAtlas.Infrastructure\ModAtlas.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

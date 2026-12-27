@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ModAtlas.App/ModAtlas.App.csproj" Id="ff8bfab4-e42c-4a85-9028-55288869c972" />
+    <Project Path="src/ModAtlas.Core/ModAtlas.Core.csproj" Id="4ecec635-a106-4b02-8986-3f1d56c56100" />
+    <Project Path="src/ModAtlas.Infrastructure/ModAtlas.Infrastructure.csproj" Id="bb99b2f9-aa7a-47db-be40-9d89b1ebd9c7" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ModAtlas.Core.Tests/ModAtlas.Core.Tests.csproj" Id="02339578-e740-424b-8292-3e5da87821c7" />
+    <Project Path="tests/ModAtlas.Infrastructure.Tests/ModAtlas.Infrastructure.Tests.csproj" Id="864bba1f-3ea5-45ca-8687-99dd6a85ab06" />
+  </Folder>
+</Solution>

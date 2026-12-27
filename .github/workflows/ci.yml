@@ -1,0 +1,99 @@
+# =============================================================================
+# CI 工作流: 每次 push / PR 时自动构建、测试，并上传 TRX 测试报告和 Cobertura 覆盖率
+# =============================================================================
+name: CI
+
+# 触发条件: 向 main 分支 push 或发起 PR 时执行
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# 权限设置: 读取代码库内容、写入检查状态和 PR 评论
+permissions:
+  contents: read
+  checks: write
+  pull-requests: write
+
+# 作业定义: 包含构建、测试和上传测试产物的步骤
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1. 检出代码
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      # 2. 安装 .NET 11 SDK
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+          cache: true
+          cache-dependency-path: |
+            **/*.csproj
+            **/*.props
+            **/*.slnx
+
+      # 3. 还原 NuGet 依赖包
+      - name: Restore NuGet packages
+        run: dotnet restore
+
+      # 4. 以 Release 模式编译整个解决方案
+      - name: Build solution (Release)
+        run: dotnet build --no-restore --configuration Release
+
+      # 5. 运行全部测试生成 xUnit TRX 报告和 Cobertura 覆盖率
+      - name: Run tests with TRX and coverage
+        run: |
+          dotnet test --solution ModAtlas.slnx --configuration Release --no-build --verbosity normal \
+            --results-directory ./TestResults --results-directory-layout per-module \
+            --report-xunit-trx --report-xunit-trx-filename test-results.trx \
+            --coverage --coverage-output-format cobertura
+
+      # 6. 合并多个测试项目的 Cobertura 报告生成 PR 评论用的 Markdown 摘要
+      - name: Generate coverage summary
+        if: github.event_name == 'pull_request' && always() && hashFiles('TestResults/**/*.cobertura.xml') != ''
+        uses: danielpalme/ReportGenerator-GitHub-Action@5.6.4
+        with:
+          reports: TestResults/**/*.cobertura.xml
+          targetdir: TestResults/CoverageReport
+          reporttypes: MarkdownSummaryGithub
+
+      # 7. 上传 TRX 测试报告
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: TestResults/**/*.trx
+          retention-days: 7
+
+      # 8. 上传 Cobertura 覆盖率
+      - name: Upload coverage
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage
+          path: TestResults/**/*.cobertura.xml
+          retention-days: 7
+
+      # 9. 把覆盖率摘要写入 PR 评论
+      - name: Comment coverage summary on PR
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && always() && hashFiles('TestResults/CoverageReport/SummaryGithub.md') != ''
+        uses: marocchino/sticky-pull-request-comment@v4.0.2
+        with:
+          header: coverage
+          path: TestResults/CoverageReport/SummaryGithub.md
+
+      # 10. 在 PR 的 Job Summary 中显示测试结果
+      - name: Publish test results
+        if: github.event_name == 'pull_request' && always()
+        uses: dorny/test-reporter@v3
+        with:
+          name: Test Results
+          path: TestResults/**/*.trx
+          reporter: dotnet-trx
+          fail-on-error: false
