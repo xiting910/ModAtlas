@@ -1,8 +1,8 @@
+using ModAtlas.Core.Models;
+using ModAtlas.Core.Models.Enums;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using ModAtlas.Core.Models;
-using ModAtlas.Core.Models.Enums;
 
 namespace ModAtlas.Core.Interfaces;
 

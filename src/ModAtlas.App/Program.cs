@@ -1,7 +1,6 @@
 using Avalonia;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using ModAtlas.Core;
 using ModAtlas.Infrastructure;
 using System;
 
