@@ -41,7 +41,6 @@ file static class Program
         var serviceCollection = new ServiceCollection()
             .AddSingleton<IConfiguration>(configBuilder.Build())
             .AddLogging(static builder => builder.AddFileLogger())
-            .AddCore()
             .AddInfrastructure()
             .AddApp();
 

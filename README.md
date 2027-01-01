@@ -8,23 +8,24 @@
 
 **Minecraft 模组跨版本对照客户端。**
 
-ModAtlas 面向同时维护多个 Minecraft 实例的玩家：手动添加目录并扫描发现实例，任选一个实例作为参考，查看其他实例缺少哪些模组；再通过自定义的同类模组组寻找候选替代，并可按需在 Modrinth、CurseForge 查询目标游戏版本下的 Fabric 构建，或直接下载缺失模组。
+ModAtlas 面向同时维护多个 Minecraft 实例的玩家：手动添加目录并扫描发现实例，任选一个实例作为参考，查看其他实例缺少哪些模组；通过全局忽略列表和自定义的同类模组组寻找候选替代，并可按需在 Modrinth、CurseForge 按指定 mod id 查询目标游戏版本与加载器（Fabric 或 NeoForge）下的构建，或直接下载缺失模组与选中的候选替代。
 
-> **当前阶段：工程骨架。** 已有 .NET 11 / Avalonia 12 解决方案、依赖注入、配置、主题、文件日志、未处理异常记录和全局 Toast 提示层；实例发现、模组扫描、版本比较、同类组、在线查询与缺失模组下载尚未实现。主窗口目前只承载 Toast 层，没有业务内容。
+> **当前阶段：工程骨架 + Core 契约。** 已有 .NET 11 / Avalonia 12 解决方案、依赖注入、配置、主题、文件日志、未处理异常记录和全局 Toast 提示层；Core 层已定义实例、模组、规则和替代组的模型与接口契约，但实现尚未完成；实例发现、模组扫描、缺口比较、忽略列表、同类组、在线查询与缺失模组下载尚未实现。主窗口目前只承载 Toast 层，没有业务内容。
 
 文档：[文档导航](docs/README.md) · [产品说明](docs/product.md) · [架构说明](docs/architecture.md)
 
 ## 规划中的能力
 
-- 手动添加目录，并从添加的目录中扫描发现实例；不要求固定的 `.minecraft/versions` 目录结构。
+- 手动添加目录，并从添加的目录中扫描发现实例；目录同时存在 `mods` 子目录、能读出 Minecraft 本体版本、加载器标识和加载器版本才算实例；第一版只读取实例目录内的版本 JSON 元数据；`.minecraft` 这类启动器根目录本身不计为实例；只记录实例文件夹路径。不要求固定的 `.minecraft/versions` 目录结构。扫描发现的实例记录自动持久化，应用启动时加载已有记录；实例名称可通过实例管理器修改并持久化，失效记录保留并提示，用户可手动移除。
 - 只读取每个实例自己的 `<实例目录>/mods`，不读取或合并其他位置的 `mods`。
-- 第一版只支持 Fabric：读取模组 JAR 内 `fabric.mod.json` 的 `id`、`version`、`depends` 等信息，并识别 JAR-in-JAR 内嵌模组。
-- 任选实例作为参考实例，按 mod id 比较缺口（忽略版本差异）；区分功能模组、前置库与已内嵌提供项，自动判定结果允许用户手动修改。
-- 用户手动定义并持久化同类模组组：把可在不同版本间互相替代的 mod id 归为一组，某个 id 缺失时展示同组候选替代。
-- 可选地通过 Modrinth 与 CurseForge 查询缺口模组在目标游戏版本、Fabric 加载器下是否有可用构建，并记录来源、查询时间和发布通道。
+- 第一版支持 Fabric 与 NeoForge：只读取 `mods` 目录下顶层 JAR 的加载器元数据（Fabric 的 `fabric.mod.json`，NeoForge 的 `mods.toml` / `neoforge.mods.toml`）中的 mod id 与名称，不读取版本号、不递归内嵌 JAR、不解析本地依赖；单个 JAR 读取失败不中断扫描。其他加载器（如 Forge、Quilt）识别后记为不支持并排除。
+- 任选实例作为参考实例，按 mod id 比较缺口（忽略版本差异）；结果区分缺失和已有同类替代信息项；不进行功能模组/前置库分类，也不识别已内嵌提供项。
+- 全局忽略列表：按 mod id 手动维护并自动持久化，被忽略的 mod id 在比较两侧以及已有替代判断、候选替代、下载中统一过滤。
+- 用户手动定义、命名并自动持久化的全局同类模组组：不同组可以重叠包含相同 mod id；某个 id 缺失时展示所有包含它的组内其他成员的并集作为候选替代，并排除忽略项。
+- 可选地通过 Modrinth 与 CurseForge，按明确指定的 mod id（缺口条目或候选替代条目）查询目标游戏版本与加载器（Fabric 或 NeoForge）下的可用构建，并记录来源、查询时间和发布通道。
 - 在线查询与下载优先使用 Modrinth，找不到可用构建时再查 CurseForge。
 - CurseForge 使用用户自己的 API Key：可在设置页粘贴（首次查询时验证）或通过环境变量提供；设置页保存的 Key 使用操作系统凭据加密（Windows DPAPI、macOS Keychain、Linux keyring），未提供 Key 时 CurseForge 不可用。
-- 支持缺失模组下载：可勾选缺口条目下载，也可一键下载全部缺口；自动选出最匹配的文件并解析缺失依赖，经用户确认后下载并写入目标实例的 `<实例目录>/mods`；默认包含全部发布通道。
+- 支持缺失模组下载：可勾选缺口条目、下载选中的候选替代，也可一键下载全部缺口；自动选出与目标版本、加载器匹配的最新构建，并基于在线构建元数据递归解析必需依赖（对比实例已直接安装的顶层模组和被忽略的依赖不加入），经用户确认后下载并写入目标实例的 `<实例目录>/mods`；默认包含全部发布通道。
 - 第一版目标平台为 Windows、Linux 和 macOS。
 
 ## 当前已具备
@@ -35,6 +36,7 @@ ModAtlas 面向同时维护多个 Minecraft 实例的玩家：手动添加目录
 - 全局 Toast 提示层：显示带进度条的短暂提示，支持配置位置、最大条数和显示时长，鼠标悬停时暂停，点击可执行回调并关闭；UI 线程未处理异常和未观察到的任务异常会通过 Toast 提示。
 - 主题模式在启动时应用到应用主题。
 - 文件日志写入 `Logs/Latest.log`，启动时把已有的最新日志按时间轮转；未处理异常写入 `UnhandledException.txt`，并通过 Toast 提示异常消息与日志路径。
+- Core 层已定义 `ModId`、`ModEntry`、`GameInstance` 等模型和 `IGameInstanceManager`、`IModLoader`、`IModRules`、`ISubstitutionSet` 接口契约；实现与 DI 注册尚待在 Infrastructure 层完成。
 
 ## 技术栈
 
@@ -51,8 +53,8 @@ ModAtlas 面向同时维护多个 Minecraft 实例的玩家：手动添加目录
 ModAtlas.slnx
 ├── src/
 │   ├── ModAtlas.App             Avalonia 桌面客户端与组合根
-│   ├── ModAtlas.Core            领域模型、规则与用例（当前仅有 DI 占位）
-│   └── ModAtlas.Infrastructure  数据目录、文件日志与未处理异常处理
+│   ├── ModAtlas.Core            领域模型与接口契约（尚无实现）
+│   └── ModAtlas.Infrastructure  数据目录、文件日志、未处理异常处理，以及待实现的 Core 接口
 ├── tests/
 │   ├── ModAtlas.Core.Tests
 │   └── ModAtlas.Infrastructure.Tests
@@ -61,7 +63,7 @@ ModAtlas.slnx
     └── architecture.md          架构说明
 ```
 
-依赖方向为 `App → Infrastructure → Core`，两个测试项目分别引用对应的生产项目。当前阶段还没有领域模型或用例。
+依赖方向为 `App → Infrastructure → Core`，两个测试项目分别引用对应的生产项目。当前已有 Core 模型与接口契约，尚无业务实现或用例。
 
 ## 快速开始
 
@@ -87,7 +89,7 @@ dotnet test ModAtlas.slnx
 
 ```text
 ModAtlas/
-├── Datas/        # 预留的业务数据目录
+├── Datas/        # 预留给实例记录、Mod 规则等业务数据（尚未实现）
 ├── Logs/         # Latest.log 与按时间轮转的日志
 ├── Settings/     # AppSettings.json、LogSettings.json
 └── UnhandledException.txt
@@ -97,7 +99,7 @@ ModAtlas/
 
 ## 范围边界
 
-第一版不包含：Forge、NeoForge、Quilt 支持；实例启动；整合包导入导出。核心分析流程离线可用，在线查询与缺失模组下载是可选增强；CurseForge 需要用户自己的 API Key。
+第一版不包含：Forge、Quilt 等其他加载器支持（识别后记为不支持并排除）；模组类型识别与自动分类；内嵌模组（JAR-in-JAR）与已内嵌提供项识别；本地 JAR 依赖元数据解析；其他启动器的实例元数据来源；对任意 mod id 的在线搜索；实例启动；整合包导入导出。核心分析流程离线可用，在线查询与缺失模组下载是可选增强；CurseForge 需要用户自己的 API Key。
 
 ## 许可证
 

@@ -10,7 +10,7 @@
 ## 工作区
 
 - 项目：ModAtlas，Minecraft 模组跨版本对照客户端（.NET 11 + Avalonia 12）。
-- 生产代码位于 `src/`：`ModAtlas.App`（Avalonia UI、组合根）、`ModAtlas.Infrastructure`（数据目录、文件日志与未处理异常处理；扫描与在线来源待实现）、`ModAtlas.Core`（领域模型、规则与用例等，当前仅有 DI 占位）。测试位于 `tests/`。
+- 生产代码位于 `src/`：`ModAtlas.App`（Avalonia UI、组合根）、`ModAtlas.Infrastructure`（数据目录、文件日志、未处理异常处理，以及 Core 接口的具体实现；扫描与在线来源待实现）、`ModAtlas.Core`（领域模型与接口契约，当前尚无具体实现）。测试位于 `tests/`。
 - `README.md` 与 `README.en.md` 是面向用户的说明，需要同步维护。
 
 ## 开发约定
