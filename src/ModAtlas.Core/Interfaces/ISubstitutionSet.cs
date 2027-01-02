@@ -18,7 +18,7 @@ public interface ISubstitutionSet : IReadOnlySet<ModId>
     /// 获取或设置替代组的名称
     /// </summary>
     /// <exception cref="ArgumentNullException">当尝试设置为 <see langword="null"/> 时抛出</exception>
-    /// <exception cref="ArgumentException">当尝试设置为空字符串或仅包含空白字符的字符串时抛出</exception>
+    /// <exception cref="ArgumentException">当尝试设置为空字符串时抛出</exception>
     string Name { get; set; }
 
     /// <summary>

@@ -1,4 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
+using ModAtlas.Core.Interfaces;
+using ModAtlas.Infrastructure.Services;
+using ModAtlas.Infrastructure.Services.Loaders;
 using System;
 
 namespace ModAtlas.Infrastructure;
@@ -22,7 +25,12 @@ public static class IServiceCollectionExtensions
         {
             return services
                 .AddSingleton(TimeProvider.System)
-                .AddSingleton<FileLoggerOptions>();
+                .AddSingleton<FileLoggerOptions>()
+                .AddSingleton<IModRules, ModRules>()
+                .AddSingleton<IModLoader, FabricModLoader>()
+                .AddSingleton<IModLoader, NeoForgeModLoader>()
+                .AddSingleton<IGameInstanceDetector, GameInstanceDetector>()
+                .AddSingleton<IGameInstanceManager, GameInstanceManager>();
         }
     }
 }

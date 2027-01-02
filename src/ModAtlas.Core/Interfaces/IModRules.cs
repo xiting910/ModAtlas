@@ -60,7 +60,7 @@ public interface IModRules
     /// <param name="name">替代组的名称</param>
     /// <returns>创建的 Mod 替代组</returns>
     /// <exception cref="ArgumentNullException">当 <paramref name="name"/> 为 <see langword="null"/> 时抛出</exception>
-    /// <exception cref="ArgumentException">当 <paramref name="name"/> 为空字符串或仅包含空白字符的字符串时抛出</exception>
+    /// <exception cref="ArgumentException">当 <paramref name="name"/> 为空字符串时抛出</exception>
     ISubstitutionSet CreateSubstitutionGroup(string name);
 
     /// <summary>

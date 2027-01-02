@@ -1,16 +1,16 @@
 # 架构说明
 
-本文描述 ModAtlas 当前的工程实现，对应“项目骨架 + Core 契约”阶段。功能规划见[产品说明](product.md)。
+本文描述 ModAtlas 当前的工程实现，对应“项目骨架 + Core 契约 + Infrastructure 骨架”阶段。功能规划见[产品说明](product.md)。
 
 ## 项目结构
 
-| 项目                                  | 职责                                                         |
-| ------------------------------------- | ------------------------------------------------------------ |
-| `src/ModAtlas.App`                    | Avalonia 桌面客户端、组合根、选项、视图与视图模型            |
-| `src/ModAtlas.Core`                   | 领域模型与接口契约；尚无实现，也没有 DI 注册扩展             |
-| `src/ModAtlas.Infrastructure`         | 数据目录、文件日志、未处理异常记录，以及后续的 Core 接口实现 |
-| `tests/ModAtlas.Core.Tests`           | `Core` 的测试（目前仅一个冒烟测试）                          |
-| `tests/ModAtlas.Infrastructure.Tests` | `Infrastructure` 的测试（目前仅一个冒烟测试）                |
+| 项目                                  | 职责                                                                                                 |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `src/ModAtlas.App`                    | Avalonia 桌面客户端、组合根、选项、视图与视图模型                                                    |
+| `src/ModAtlas.Core`                   | 领域模型与接口契约（不含文件、JSON 与网络操作）                                                      |
+| `src/ModAtlas.Infrastructure`         | 数据目录、文件日志、未处理异常记录，以及 Core 接口实现（管理器、检测器、加载器、规则等；部分待实现） |
+| `tests/ModAtlas.Core.Tests`           | `Core` 模型（`ModId`）的单元测试                                                                     |
+| `tests/ModAtlas.Infrastructure.Tests` | `Infrastructure` 的测试（目前仅一个冒烟测试）                                                        |
 
 依赖关系：
 
@@ -24,38 +24,44 @@ tests/ModAtlas.Infrastructure.Tests ──> ModAtlas.Infrastructure
 
 ## Core 模型与接口契约
 
-Core 只放模型与接口，不包含文件、JSON 或网络操作；所有接口的具体实现放在 `ModAtlas.Infrastructure`，并在 `AddInfrastructure()` 中注册。以下为已确认的设计约定，相关实现尚未完成。
+Core 只放模型与接口，不包含文件、JSON 或网络操作；所有接口的具体实现放在 `ModAtlas.Infrastructure`，并在 `AddInfrastructure()` 中注册。当前 Infrastructure 已建立管理器、检测器、加载器、规则和替代组的类骨架与 DI 注册，检测、模组加载和规则持久化等实现仍在开发中。
 
 ### 模型
 
-| 类型                                                                                        | 说明                                                                                                                                                                  |
-| ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ModId`                                                                                     | `readonly record struct`，构造时去除首尾空白并转为小写；作为模组比较、规则集合与字典的键。                                                                            |
-| `ModEntry(ModId Id, string Name)`                                                           | 顶层模组条目；只保存 mod id 与名称，不保存版本号，界面不显示版本。                                                                                                    |
-| `ModLoaderType`                                                                             | 枚举，当前只有 `Fabric` 与 `NeoForge`。                                                                                                                               |
-| `GameInstance`                                                                              | `Path`、`Name`（`internal set`，只能经实例管理器修改）、`GameVersion`、`ModLoaderVersion`、`ModLoaderType`、`Mods`，以及 `SearchMod(ModId, out ModEntry?)` 查询方法。 |
-| `GameInstanceScanResult(int LoadedCount, IReadOnlyCollection<string> UnsupportedInstances)` | 一次扫描的结果，包含成功加载数量和不受支持实例的路径列表。                                                                                                            |
+| 类型                                                                                        | 说明                                                                                       |
+| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `ModId`                                                                                     | `readonly record struct`，构造时去除首尾空白并转为小写；作为模组比较、规则集合与字典的键。 |
+| `ModEntry(ModId Id, string Name)`                                                           | 顶层模组条目；只保存 mod id 与名称，不保存版本号。                                         |
+| `StoredGameInstance(string Path, string Name)`                                              | 持久化的实例记录，只保存实例路径与用户名称。                                               |
+| `ModLoaderType`                                                                             | 枚举，当前只有 `Fabric` 与 `NeoForge`。                                                    |
+| `GameInstance(Path, Name, GameVersion, ModLoaderVersion, ModLoaderType, Mods)`              | 不可变 record；`Mods` 是 `IReadOnlyDictionary<ModId, ModEntry>`。                          |
+| `GameInstanceScanResult(int LoadedCount, IReadOnlyCollection<string> UnsupportedInstances)` | 一次扫描的结果：成功加载数量和不受支持实例的路径列表。                                     |
 
 ### 接口与实现约定
 
-- `IGameInstanceManager` 由 Infrastructure 实现，作为实例记录与扫描的统一入口：
-  - `GameInstances` 暴露当前已加载并记录的受支持实例列表；管理器负责加载已持久化的实例记录，外部不需要读写实例记录文件。
-  - `ScanGameInstancesAsync(path, onError, cancellationToken)` 异步扫描指定目录：发现的受支持实例追加到 `GameInstances` 并自动持久化，重复路径去重；解析到加载器但不属于 Fabric/NeoForge 的实例路径放入返回结果的 `UnsupportedInstances`，不记录为可用实例；缺少实例元数据或 `mods` 目录的目录直接忽略。
-  - 实例目录的版本 JSON 约定：读取实例目录内与目录同名的 `<实例名>.json`；Minecraft 版本取 `clientVersion`；Fabric 加载器版本取 `net.fabricmc:fabric-loader:<version>`；NeoForge 加载器版本取 `net.neoforged.fancymodloader:loader:<version>` 或 `net.neoforged:neoforge:<version>`；目录必须存在 `mods` 子目录，加载器版本取不到则不认定为实例。
-  - 由管理器根据 `GameInstance.ModLoaderType` 在内部选择对应的 `IModLoader` 实现读取顶层模组并填入 `GameInstance.Mods`，调用方不需要选择加载器。
-  - `SetGameInstanceName`、`RemoveGameInstance`、`ClearGameInstances` 同步修改内存中的实例集合与持久化记录；目录被删除或移走的实例记录保留并提示失效，由用户决定是否移除。
-  - 扫描或读取中的异常由实现类通过 `ILogger` 记录，并调用 UI 传入的 `onError` 回调（界面据此显示 Toast）；单条失败不中断整体扫描。
-- `IModLoader` 由 Infrastructure 分别为 Fabric 与 NeoForge 实现：
+- `IGameInstanceDetector` 由 Infrastructure 实现：
+  - `DetectGameVersion(path)` 判断目录是否为实例：存在 `<目录>/mods` 子目录和同名 `<目录>/<目录名>.json`，且能读出展开版本 JSON 的 `clientVersion`；不满足或读取失败返回 `null`。
+  - 只在 `DetectGameVersion` 返回非空后调用 `DetectModLoaderType(path)`；识别到 Fabric 或 NeoForge 返回对应类型，无法确认受支持加载器（包括原版、Forge、Quilt 等）返回 `null`，调用方将路径放入 `UnsupportedInstances` 输出提示。
+  - 第一版只支持开启版本隔离、使用实例目录内展开版本 JSON 的布局（PCL/HMCL 等，带 `clientVersion`）；不处理 `inheritsFrom` 继承版本 JSON 和共享 `.minecraft/mods` 布局。
+- `IModLoader` 由 Infrastructure 为 Fabric 与 NeoForge 分别实现：
   - `Type` 声明加载器类型，供实例管理器匹配；
-  - `LoadModsAsync(path, onError, cancellationToken)` 的 `path` 指向实例的 `mods` 目录，只枚举顶层 `.jar`，读取对应加载器元数据中的模组 id 与名称（Fabric 读 `fabric.mod.json`，NeoForge 读 `META-INF/neoforge.mods.toml` 或 `META-INF/mods.toml`）；
-  - 不递归 JAR-in-JAR 内嵌模组，不解析依赖声明和 `provides`，不读取版本号；
-  - 单个 JAR 读取失败通过 `ILogger` 记录并调用 `onError`，继续处理其余 JAR。
+  - `DetectModLoaderVersion(instancePath)`：Fabric 从 `libraries` 的 `net.fabricmc:fabric-loader:<version>` 取版本；NeoForge 优先从 `arguments.game` 的 `--fml.neoForgeVersion` 取下一个值（旧版回退 `--fml.forgeVersion`），`net.neoforged.fancymodloader:loader` 的版本只是 FML 组件版本，不作为 NeoForge 版本首选；
+  - `LoadModsAsync(instancePath, onError, cancellationToken)` 接收实例根目录路径，只枚举 `<实例目录>/mods` 下的顶层 `.jar`，读取加载器元数据中的 mod id 与名称（Fabric 读 `fabric.mod.json`，NeoForge 读 `META-INF/neoforge.mods.toml` 或回退 `META-INF/mods.toml`）；
+  - 不递归 JAR-in-JAR 内嵌模组，不解析依赖声明和 `provides`，不读取版本号；单个 JAR 读取失败通过 `ILogger` 记录并调用 `onError`，继续处理其余 JAR。
+- `IGameInstanceManager` 由 Infrastructure 实现：
+  - `GameInstances` 返回 `ConcurrentDictionary<string, GameInstance>.Values`（`ICollection<GameInstance>`，其 `IsReadOnly` 为 `true`）；字典键为实例路径，使用 `FileSystem.Comparer`；
+  - `LoadGameInstancesAsync(onError, cancellationToken)` 读取 `Datas/GameInstances.json`（`StoredGameInstance` 的 JSON 数组），逐条重新调用检测器确认游戏版本与加载器类型，再读取加载器版本与 Mod；加载失败的记录收集到返回的 `IReadOnlyList<StoredGameInstance>` 中供调用方记录日志和 Toast；失效记录不保留（后续保存会将其从文件移除）；
+  - `ScanGameInstancesAsync(path, onError, cancellationToken)` 递归扫描目录；检测到实例后不再深入该目录；跳过 `IgnoredDirectories` 中的目录（`.git`、`.config`、`node_modules`、`assets`、`libraries`、`logs`、`Code`）；成功加载数量大于 0 时保存一次；
+  - 同一路径再次加载时保留原 `Name`，只更新 `GameVersion`、`ModLoaderVersion`、`ModLoaderType` 和 `Mods`；
+  - `SetGameInstanceName(path, name)` 用 `with` 更新名称并保存；`RemoveGameInstance(path)`、`ClearGameInstances()` 修改后保存；路径不存在时 `SearchMod` 与 `SetGameInstanceName` 抛 `InvalidOperationException`；
+  - `SearchMod(modId, gameInstancePath, out modEntry)` 先在实例的 `Mods` 中查同一 mod id，找不到再遍历所有包含该 mod id 的同类组，返回目标实例中已安装的同类替代；忽略列表与同类组互不影响，`SearchMod` 本身不处理忽略列表，调用方应先过滤，调试期用 `Debug.Assert` 检查未传入被忽略的 mod id；
+  - 扫描/加载异常通过 `ILogger` 记录并调用 `onError`，单条失败不中断整体扫描；文件整体读取失败通过 `onError`/日志报告并返回已收集的失败记录。
 - `IModRules` 与 `ISubstitutionSet` 由 Infrastructure 实现为全局单例：
-  - `IgnoredMods` 是 `ModId` 集合，提供单个/批量添加、单个/批量移除和清空操作；`SubstitutionGroups` 暴露全部同类组的 `ISubstitutionSet` 实例，支持创建、单个/批量删除和清空组；
-  - 每个 `ISubstitutionSet` 实现 `IReadOnlySet<ModId>`，带有 `Guid Id`、可读写的 `Name`，以及 `Add`、`AddRange`、`Remove`、`RemoveRange`、`Clear`；不同组允许包含相同的 mod id；
-  - 对忽略列表、同类组及其成员的每一次修改（包括 `ISubstitutionSet.Name` 的设置）都会自动持久化，调用方不需要显式保存；具体存储文件格式与写入失败处理随实现定稿，并补充到本文档。
-- 比较不在 Core 中提供独立服务：界面逐个检查参考实例的顶层 mod id，忽略列表中的 id 直接跳过；对剩余 id 调用目标实例的 `GameInstance.SearchMod` 判断是否存在；不存在时，从 `IModRules.SubstitutionGroups` 找出所有包含该 id 的组，把组内其他成员（排除该 id 自身与忽略项）去重合并为候选，再逐个用 `SearchMod` 检查目标实例；有命中则为“已有同类替代”并列出命中 id，否则为“缺失”缺口并给出候选。
-- 错误的处理方式统一为：实现类通过 `ILogger` 写日志，并通过 `onError` 回调把异常交给界面显示 Toast；Core 不定义额外的诊断结果模型。
+  - `IgnoredMods` 是 `ModId` 集合，支持单个/批量添加、单个/批量移除和清空；
+  - `SubstitutionGroups` 暴露全部同类组的 `ISubstitutionSet`，支持创建、单个/批量删除和清空组；每个组有 `Guid Id`、可读写的 `Name` 和 `IReadOnlySet<ModId>` 成员集合，支持 `Add`/`AddRange`/`Remove`/`RemoveRange`/`Clear`；不同组允许重叠；
+  - 所有修改（包括 `ISubstitutionSet.Name` 设置）都会自动持久化，调用方不需要显式保存；当前 `ModRules`/`SubstitutionSet` 仍是待实现骨架，存储格式与写入策略尚未定稿。
+- 比较不在 Core 中提供独立服务：界面先用全局忽略列表跳过被忽略的 mod id，再调用 `IGameInstanceManager.SearchMod` 判断是否存在同一 mod 或同类替代；候选替代由界面从 `IModRules.SubstitutionGroups` 中取包含该缺口 id 的组内其他成员并集（再排除忽略项）得出。
+- 错误处理统一为：实现类通过 `ILogger` 记录日志，并通过 `onError` 回调把异常交给界面显示 Toast；加载持久化记录时检测失败的条目通过 `LoadGameInstancesAsync` 返回的失败列表交给调用方处理；Core 不定义额外诊断结果模型。
 - 接口的详细约定写在本文件与[产品说明](product.md)，XML 文档注释保持简短。
 
 ## 启动与组合根
@@ -80,7 +86,7 @@ Core 只放模型与接口，不包含文件、JSON 或网络操作；所有接�
 - 没有该环境变量时，使用 `Environment.SpecialFolder.ApplicationData` 下的 `ModAtlas` 目录（以 `SpecialFolderOption.Create` 获取）。在 Windows 上通常是 `%APPDATA%\ModAtlas`。
 - `Datas`、`Logs`、`Settings` 三个子目录都会被创建；`UnhandledException.txt` 直接位于数据根目录。
 - 静态构造函数中的 I/O 失败会以 `TypeInitializationException` 传播，同一进程内后续访问仍会失败（fail-fast 设计）。
-- `Datas` 预留给业务数据（实例记录、Mod 规则等），具体文件格式与布局随对应实现确定。
+- `Datas` 存放业务数据；实例记录保存在 `Datas/GameInstances.json`，内容为 `StoredGameInstance` 的 JSON 数组（字段 `Path`、`Name`）；Mod 规则等其他业务数据的格式待对应实现定稿。
 
 ## 配置
 
@@ -153,4 +159,4 @@ Core 只放模型与接口，不包含文件、JSON 或网络操作；所有接�
 
 ## 测试
 
-目前两个测试项目各有一个 `SmokeTest`（只断言 `true`），没有覆盖产品行为。Core 的模型行为（`ModId` 规范化、`GameInstance` 校验、`SearchMod`）以及 Infrastructure 中的实例加载器、模组加载器和规则持久化实现都还没有测试覆盖。构建与测试命令见 [README](../README.md#快速开始)。
+`tests/ModAtlas.Core.Tests` 目前只覆盖 `ModId` 的规范化、相等性、哈希码、`ToString` 与参数校验；`tests/ModAtlas.Infrastructure.Tests` 仍只有一个 `SmokeTest`。实例检测器、Fabric/NeoForge 加载器、管理器、规则与替代组的实现目前都还没有测试覆盖。构建与测试命令见 [README](../README.md#快速开始)。
